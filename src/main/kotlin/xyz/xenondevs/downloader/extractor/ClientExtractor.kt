@@ -6,21 +6,25 @@ import io.ktor.utils.io.core.*
 import org.slf4j.Logger
 import xyz.xenondevs.downloader.util.IOUtils
 import xyz.xenondevs.downloader.util.downloadBuffered
-import java.io.File
+import java.nio.file.Path
 import java.util.*
 import java.util.function.Predicate
 import java.util.zip.ZipInputStream
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createParentDirectories
+import kotlin.io.path.exists
+import kotlin.io.path.inputStream
+import kotlin.io.path.outputStream
 
 internal class ClientExtractor(
-    private val outputDirectory: File,
+    private val outputDirectory: Path,
     private val httpClient: HttpClient,
     private val filters: ArrayList<Predicate<String>>,
     clientManifest: JsonObject,
     private val logger: Logger?
 ) : Extractor {
     
-    private val clientFile = File(outputDirectory, "temp-client")
-    private val canonicalOutput = outputDirectory.canonicalPath
+    private val clientFile = outputDirectory.resolve("temp-client")
     
     private val size = clientManifest.get("size").asLong
     private val hash = clientManifest.get("sha1").asString
@@ -59,14 +63,14 @@ internal class ClientExtractor(
                 if (!filters.all { it.test(entry.name) })
                     return@forEach
                 
-                val file = File(outputDirectory, entry.name)
-                if (!file.canonicalPath.startsWith(canonicalOutput + File.separatorChar))
+                val file = outputDirectory.resolve(entry.name)
+                if (!file.toAbsolutePath().normalize().startsWith(outputDirectory.toAbsolutePath().normalize()))
                     throw IllegalStateException("File $file is outside of output directory!")
                 
                 if (!entry.isDirectory) {
-                    file.parentFile.mkdirs()
+                    file.createParentDirectories()
                     file.outputStream().use(zis::copyTo)
-                } else file.mkdirs()
+                } else file.createDirectories()
                 
                 zis.closeEntry()
             }

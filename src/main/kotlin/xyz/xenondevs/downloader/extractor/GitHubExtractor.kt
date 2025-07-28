@@ -4,24 +4,27 @@ import io.ktor.client.*
 import io.ktor.utils.io.core.*
 import org.slf4j.Logger
 import xyz.xenondevs.downloader.util.downloadBuffered
-import java.io.File
+import java.nio.file.Path
 import java.util.*
 import java.util.function.Predicate
 import java.util.zip.ZipInputStream
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createParentDirectories
+import kotlin.io.path.inputStream
+import kotlin.io.path.outputStream
 
 private const val GITHUB_FORMAT = "https://github.com/InventivetalentDev/minecraft-assets/archive/refs/heads/%s.zip"
 
 class GitHubExtractor(
-    private val outputDirectory: File,
+    private val outputDirectory: Path,
     private val httpClient: HttpClient,
     private val filters: ArrayList<Predicate<String>>,
     private val version: String,
     private val logger: Logger?
 ) : Extractor {
     
-    private val branchFile = File(outputDirectory, "temp-branch")
+    private val branchFile = outputDirectory.resolve("temp-branch")
     private val downloadUrl = GITHUB_FORMAT.format(version)
-    private val canonicalOutput = outputDirectory.canonicalPath
     
     override suspend fun extract() {
         
@@ -62,14 +65,14 @@ class GitHubExtractor(
                 if (!filters.all { it.test(name) })
                     return@forEach
                 
-                val file = File(outputDirectory, name)
-                if (!file.canonicalPath.startsWith(canonicalOutput + File.separatorChar))
+                val file = outputDirectory.resolve(name)
+                if (!file.toAbsolutePath().normalize().startsWith(outputDirectory.toAbsolutePath().normalize()))
                     throw IllegalStateException("File $file is outside of output directory!")
                 
                 if (!entry.isDirectory) {
-                    file.parentFile.mkdirs()
+                    file.createParentDirectories()
                     file.outputStream().use(zis::copyTo)
-                } else file.mkdirs()
+                } else file.createDirectories()
                 
                 zis.closeEntry()
                 

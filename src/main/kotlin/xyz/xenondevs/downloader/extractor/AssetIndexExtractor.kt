@@ -5,22 +5,22 @@ import io.ktor.client.*
 import org.slf4j.Logger
 import xyz.xenondevs.downloader.util.IOUtils
 import xyz.xenondevs.downloader.util.downloadBuffered
-import java.io.File
 import java.net.ConnectException
+import java.nio.file.Path
 import java.util.function.Predicate
+import kotlin.io.path.exists
 
 private const val DOWNLOAD_URL = "https://resources.download.minecraft.net/"
 
 internal class AssetIndexExtractor(
-    outputDirectory: File,
+    outputDirectory: Path,
     private val httpClient: HttpClient,
     private val filters: ArrayList<Predicate<String>>,
     private val index: JsonObject,
     private val logger: Logger?
 ) : Extractor {
     
-    private val outputDirectory = File(outputDirectory, "assets")
-    private val canonicalOutput = outputDirectory.canonicalPath
+    private val outputDirectory = outputDirectory.resolve("assets")
     
     override suspend fun extract() {
         val objects = index.getAsJsonObject("objects")
@@ -35,9 +35,9 @@ internal class AssetIndexExtractor(
             val name = toDownload[0]
             val hash = objects.get(name).asJsonObject.get("hash").asString
             val url = "$DOWNLOAD_URL${hash.take(2)}/$hash"
-            val file = File(outputDirectory, name)
+            val file = outputDirectory.resolve(name)
             
-            if (!file.canonicalPath.startsWith(canonicalOutput + File.separatorChar))
+            if (!file.toAbsolutePath().normalize().startsWith(outputDirectory.toAbsolutePath().normalize()))
                 throw IllegalStateException("File $file is outside of output directory!")
             
             if (!file.exists() || IOUtils.getFileHash(file, "SHA1") != hash) {

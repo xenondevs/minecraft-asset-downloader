@@ -4,17 +4,20 @@ import io.ktor.client.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import io.ktor.utils.io.*
 import io.ktor.utils.io.core.*
-import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.io.readByteArray
-import java.io.File
+import java.nio.file.Path
 import java.security.MessageDigest
+import kotlin.io.path.createParentDirectories
+import kotlin.io.path.inputStream
+import kotlin.io.path.outputStream
 
 internal suspend fun HttpClient.downloadBuffered(
     url: String,
-    file: File,
+    file: Path,
     progressHandler: ((Long, Long) -> Unit)? = null,
     hash: String? = null,
     algorithm: String? = null
@@ -26,7 +29,7 @@ internal suspend fun HttpClient.downloadBuffered(
         
         var totalRead = 0L
         withContext(Dispatchers.IO) {
-            file.parentFile.mkdirs()
+            file.createParentDirectories()
             val fos = file.outputStream()
             
             val channel = response.bodyAsChannel()
@@ -48,7 +51,7 @@ internal suspend fun HttpClient.downloadBuffered(
 
 internal object IOUtils {
     
-    fun getFileHash(file: File, algorithm: String): String {
+    fun getFileHash(file: Path, algorithm: String): String {
         val inputStream = file.inputStream()
         val md = MessageDigest.getInstance(algorithm)
         var len: Int
