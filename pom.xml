@@ -6,7 +6,7 @@
 
     <groupId>xyz.xenondevs</groupId>
     <artifactId>minecraft-asset-downloader</artifactId>
-    <version>1.4</version>
+    <version>1.5</version>
 
     <properties>
         <kotlin.version>2.0.21</kotlin.version>
