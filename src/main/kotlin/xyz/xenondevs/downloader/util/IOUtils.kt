@@ -30,18 +30,18 @@ internal suspend fun HttpClient.downloadBuffered(
         var totalRead = 0L
         withContext(Dispatchers.IO) {
             file.createParentDirectories()
-            val fos = file.outputStream()
-            
-            val channel = response.bodyAsChannel()
-            while (!channel.isClosedForRead) {
-                val packet = channel.readRemaining(DEFAULT_BUFFER_SIZE.toLong())
-                while (!packet.endOfInput) {
-                    val bytes = packet.readByteArray()
-                    totalRead += bytes.size
-                    fos.write(bytes)
-                    fos.flush()
+            file.outputStream().use { fos ->
+                val channel = response.bodyAsChannel()
+                while (!channel.isClosedForRead) {
+                    val packet = channel.readRemaining(DEFAULT_BUFFER_SIZE.toLong())
+                    while (!packet.endOfInput) {
+                        val bytes = packet.readByteArray()
+                        totalRead += bytes.size
+                        fos.write(bytes)
+                        fos.flush()
+                    }
+                    progressHandler?.invoke(contentLength, totalRead)
                 }
-                progressHandler?.invoke(contentLength, totalRead)
             }
         }
     }
