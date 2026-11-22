@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "xyz.xenondevs"
-version = "1.5"
+version = "1.6"
 
 dependencies {
     api(libs.slf4j.api)
