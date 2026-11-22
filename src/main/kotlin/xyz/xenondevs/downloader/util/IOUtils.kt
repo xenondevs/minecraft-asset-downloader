@@ -5,7 +5,6 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.utils.io.*
-import io.ktor.utils.io.core.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.io.readByteArray
@@ -33,8 +32,8 @@ internal suspend fun HttpClient.downloadBuffered(
             file.outputStream().use { fos ->
                 val channel = response.bodyAsChannel()
                 while (!channel.isClosedForRead) {
-                    val packet = channel.readRemaining(DEFAULT_BUFFER_SIZE.toLong())
-                    while (!packet.endOfInput) {
+                    val packet = channel.readBuffer(DEFAULT_BUFFER_SIZE.toLong())
+                    while (!packet.exhausted()) {
                         val bytes = packet.readByteArray()
                         totalRead += bytes.size
                         fos.write(bytes)
