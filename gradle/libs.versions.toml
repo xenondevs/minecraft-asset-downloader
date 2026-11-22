@@ -1,0 +1,17 @@
+[versions]
+kotlin = "2.4.21"
+ktor = "3.6.1"
+
+[libraries]
+gson = { group = "com.google.code.gson", name = "gson", version = "2.15.0" }
+ktor-client-cio-jvm = { group = "io.ktor", name = "ktor-client-cio-jvm", version.ref = "ktor" }
+ktor-client-content-negotiation-jvm = { group = "io.ktor", name = "ktor-client-content-negotiation-jvm", version.ref = "ktor" }
+ktor-client-core-jvm = { group = "io.ktor", name = "ktor-client-core-jvm", version.ref = "ktor" }
+ktor-serialization-gson-jvm = { group = "io.ktor", name = "ktor-serialization-gson-jvm", version.ref = "ktor" }
+slf4j-api = { group = "org.slf4j", name = "slf4j-api", version = "2.0.20" }
+
+[bundles]
+ktor = ["ktor-client-core-jvm", "ktor-client-cio-jvm", "ktor-client-content-negotiation-jvm", "ktor-serialization-gson-jvm"]
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
