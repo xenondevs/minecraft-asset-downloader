@@ -3,24 +3,20 @@ package xyz.xenondevs.downloader.extractor
 import com.google.gson.JsonObject
 import io.ktor.client.*
 import org.slf4j.Logger
-import xyz.xenondevs.downloader.util.IOUtils
+import xyz.xenondevs.downloader.AssetOutput
 import xyz.xenondevs.downloader.util.downloadBuffered
 import java.net.ConnectException
-import java.nio.file.Path
 import java.util.function.Predicate
-import kotlin.io.path.exists
 
 private const val DOWNLOAD_URL = "https://resources.download.minecraft.net/"
 
 internal class AssetIndexExtractor(
-    outputDirectory: Path,
+    private val output: AssetOutput,
     private val httpClient: HttpClient,
     private val filters: ArrayList<Predicate<String>>,
     private val index: JsonObject,
     private val logger: Logger?
 ) : Extractor {
-    
-    private val outputDirectory = outputDirectory.resolve("assets")
     
     override suspend fun extract() {
         val objects = index.getAsJsonObject("objects")
@@ -35,21 +31,17 @@ internal class AssetIndexExtractor(
             val name = toDownload[0]
             val hash = objects.get(name).asJsonObject.get("hash").asString
             val url = "$DOWNLOAD_URL${hash.take(2)}/$hash"
-            val file = outputDirectory.resolve(name)
             
-            if (!file.toAbsolutePath().normalize().startsWith(outputDirectory.toAbsolutePath().normalize()))
-                throw IllegalStateException("File $file is outside of output directory!")
-            
-            if (!file.exists() || IOUtils.getFileHash(file, "SHA1") != hash) {
-                try {
+            try {
+                output.write("assets/$name", hash) { file ->
                     httpClient.downloadBuffered(url, file, null, hash, "SHA1")
-                } catch (ex: ConnectException) { // Likely rate-limited, wait a bit and try again
-                    ++failCount
-                    Thread.sleep(30000)
-                    continue
+                    failCount = 0
+                    if (++count % logStep == 0 || count == total) logger?.info("Downloaded $count/$total needed assets from asset index.")
                 }
-                failCount = 0
-                if (++count % logStep == 0 || count == total) logger?.info("Downloaded $count/$total needed assets from asset index.")
+            } catch (ex: ConnectException) { // Likely rate-limited, wait a bit and try again
+                ++failCount
+                Thread.sleep(30000)
+                continue
             }
             toDownload.removeAt(0)
         }

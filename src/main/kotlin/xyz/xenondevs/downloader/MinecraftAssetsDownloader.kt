@@ -15,17 +15,29 @@ import xyz.xenondevs.downloader.extractor.ClientExtractor
 import xyz.xenondevs.downloader.extractor.GitHubExtractor
 import java.nio.file.Path
 import java.util.function.Predicate
+import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.deleteIfExists
+import kotlin.io.path.deleteRecursively
+import kotlin.io.path.moveTo
 
 private const val VERSION_MANIFEST = "https://launchermeta.mojang.com/mc/game/version_manifest.json"
 
 class MinecraftAssetsDownloader(
     private val version: String = "latest",
-    private val outputDirectory: Path,
+    private val outputDirectory: Path? = null,
+    private val outputFile: Path? = null,
     private val mode: ExtractionMode,
     private val logger: Logger? = null
 ) {
     
+    init {
+        require(outputDirectory != null || outputFile != null) { "Either outputDirectory or outputFile must be specified" }
+    }
+    
     val filters = ArrayList<Predicate<String>>()
+    
+    private val downloadDirectory: Path =
+        outputDirectory ?: outputFile!!.resolveSibling("${outputFile.fileName}.temp")
     
     private val httpClient = HttpClient(CIO) {
         install(ContentNegotiation) { gson() }
@@ -64,37 +76,51 @@ class MinecraftAssetsDownloader(
         }
     }
     
+    @OptIn(ExperimentalPathApi::class)
     suspend fun downloadAssets() {
         logger?.info("Downloading minecraft assets for version $actualVersion...")
-        if (mode.allowsGithub) {
-            GitHubExtractor(
-                outputDirectory,
-                httpClient,
-                filters,
-                actualVersion,
-                logger
-            ).extract()
-        }
-        if (mode.allowsClient) {
-            ClientExtractor(
-                outputDirectory,
-                httpClient,
-                filters,
-                versionManifest.getAsJsonObject("downloads").getAsJsonObject("client"),
-                logger
-            ).extract()
-        }
-        if (mode.allowsAssetIndex) {
-            AssetIndexExtractor(
-                outputDirectory,
-                httpClient,
-                filters,
-                httpClient.get(versionManifest.getAsJsonObject("assetIndex").get("url").asString).body(),
-                logger
-            ).extract()
+        val partFile = outputFile?.resolveSibling("${outputFile.fileName}.part")
+        try {
+            AssetOutput(outputDirectory, downloadDirectory, partFile).use { output ->
+                if (mode.allowsGithub) {
+                    GitHubExtractor(
+                        output,
+                        downloadDirectory.resolve("temp-branch"),
+                        httpClient,
+                        filters,
+                        actualVersion,
+                        logger
+                    ).extract()
+                }
+                // needs to run before the client extractor, as the client jar contains placeholders for some of these assets
+                if (mode.allowsAssetIndex) {
+                    AssetIndexExtractor(
+                        output,
+                        httpClient,
+                        filters,
+                        httpClient.get(versionManifest.getAsJsonObject("assetIndex").get("url").asString).body(),
+                        logger
+                    ).extract()
+                }
+                if (mode.allowsClient) {
+                    ClientExtractor(
+                        output,
+                        downloadDirectory.resolve("temp-client"),
+                        httpClient,
+                        filters,
+                        versionManifest.getAsJsonObject("downloads").getAsJsonObject("client"),
+                        logger
+                    ).extract()
+                }
+            }
+            if (outputFile != null && partFile != null)
+                partFile.moveTo(outputFile, overwrite = true)
+            if (outputDirectory == null)
+                downloadDirectory.deleteRecursively()
+        } finally {
+            partFile?.deleteIfExists()
         }
         logger?.info("Finished downloading Minecraft assets!")
     }
-    
     
 }

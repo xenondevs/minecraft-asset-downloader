@@ -11,6 +11,7 @@ dependencies {
     api(libs.slf4j.api)
     implementation(libs.bundles.ktor)
     implementation(libs.gson)
+    implementation(libs.commons.compress)
 }
 
 java {
