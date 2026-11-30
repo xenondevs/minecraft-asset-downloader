@@ -51,14 +51,14 @@ internal suspend fun HttpClient.downloadBuffered(
 internal object IOUtils {
     
     fun getFileHash(file: Path, algorithm: String): String {
-        val inputStream = file.inputStream()
         val md = MessageDigest.getInstance(algorithm)
-        var len: Int
         val buffer = ByteArray(4096)
-        while (run { len = inputStream.read(buffer); len } != -1) {
-            md.update(buffer, 0, len)
+        file.inputStream().use { inputStream ->
+            var len: Int
+            while (run { len = inputStream.read(buffer); len } != -1) {
+                md.update(buffer, 0, len)
+            }
         }
-        inputStream.close()
         val binaryHash = md.digest()
         return buildString(capacity = binaryHash.size * 2) {
             binaryHash.forEach { byte -> append("%02x".format(byte)) }

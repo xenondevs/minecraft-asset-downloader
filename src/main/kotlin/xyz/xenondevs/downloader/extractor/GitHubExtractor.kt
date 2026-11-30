@@ -8,6 +8,7 @@ import xyz.xenondevs.downloader.util.downloadBuffered
 import java.nio.file.Path
 import java.util.*
 import java.util.function.Predicate
+import kotlin.io.path.deleteIfExists
 
 private const val GITHUB_FORMAT = "https://github.com/InventivetalentDev/minecraft-assets/archive/refs/heads/%s.zip"
 
@@ -47,6 +48,7 @@ internal class GitHubExtractor(
                 }
             }) else null)
         extractAssets()
+        branchFile.deleteIfExists()
     }
     
     private fun extractAssets() {

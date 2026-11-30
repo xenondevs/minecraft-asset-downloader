@@ -40,19 +40,10 @@ class MinecraftAssetsDownloader(
     private val downloadDirectory: Path =
         outputDirectory ?: outputFile!!.resolveSibling("${outputFile.fileName}.temp")
     
-    private val httpClient = HttpClient(CIO) {
-        install(ContentNegotiation) { gson() }
-        expectSuccess = false
-        install(HttpTimeout) {
-            connectTimeoutMillis = 10 * 1000
-            requestTimeoutMillis = Long.MAX_VALUE
-        }
-    }
-    
     private lateinit var actualVersion: String
     private lateinit var versionManifest: JsonObject
     
-    private suspend fun retrieveVersionManifest() {
+    private suspend fun retrieveVersionManifest(httpClient: HttpClient) {
         if (mode == ExtractionMode.GITHUB && version != "latest" && version != "latest-snapshot") {
             actualVersion = version
             return
@@ -76,9 +67,21 @@ class MinecraftAssetsDownloader(
         }
     }
     
-    @OptIn(ExperimentalPathApi::class)
     suspend fun downloadAssets(): Unit = withContext(Dispatchers.IO) {
-        retrieveVersionManifest()
+        val httpClient = HttpClient(CIO) {
+            install(ContentNegotiation) { gson() }
+            expectSuccess = false
+            install(HttpTimeout) {
+                connectTimeoutMillis = 10 * 1000
+                requestTimeoutMillis = Long.MAX_VALUE
+            }
+        }
+        httpClient.use { downloadAssets(it) }
+    }
+    
+    @OptIn(ExperimentalPathApi::class)
+    private suspend fun downloadAssets(httpClient: HttpClient) {
+        retrieveVersionManifest(httpClient)
         logger?.info("Downloading minecraft assets for version $actualVersion...")
         val partFile = outputFile?.resolveSibling("${outputFile.fileName}.part")
         try {
