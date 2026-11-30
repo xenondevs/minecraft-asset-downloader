@@ -8,7 +8,8 @@ import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
 import io.ktor.serialization.gson.*
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.slf4j.Logger
 import xyz.xenondevs.downloader.extractor.AssetIndexExtractor
 import xyz.xenondevs.downloader.extractor.ClientExtractor
@@ -51,15 +52,14 @@ class MinecraftAssetsDownloader(
     private lateinit var actualVersion: String
     private lateinit var versionManifest: JsonObject
     
-    init {
-        runBlocking {
-            logger?.info("Retrieving version manifest...")
-            retrieveVersionManifest()
-        }
-    }
-    
     private suspend fun retrieveVersionManifest() {
-        val manifest by lazy { runBlocking { httpClient.get(VERSION_MANIFEST).body<JsonObject>() } }
+        if (mode == ExtractionMode.GITHUB && version != "latest" && version != "latest-snapshot") {
+            actualVersion = version
+            return
+        }
+        
+        logger?.info("Retrieving version manifest...")
+        val manifest = httpClient.get(VERSION_MANIFEST).body<JsonObject>()
         actualVersion = when (version) {
             "latest" -> manifest.getAsJsonObject("latest").get("release").asString
             "latest-snapshot" -> manifest.getAsJsonObject("latest").get("snapshot").asString
@@ -77,7 +77,8 @@ class MinecraftAssetsDownloader(
     }
     
     @OptIn(ExperimentalPathApi::class)
-    suspend fun downloadAssets() {
+    suspend fun downloadAssets(): Unit = withContext(Dispatchers.IO) {
+        retrieveVersionManifest()
         logger?.info("Downloading minecraft assets for version $actualVersion...")
         val partFile = outputFile?.resolveSibling("${outputFile.fileName}.part")
         try {

@@ -2,11 +2,13 @@ package xyz.xenondevs.downloader.extractor
 
 import com.google.gson.JsonObject
 import io.ktor.client.*
+import kotlinx.coroutines.delay
 import org.slf4j.Logger
 import xyz.xenondevs.downloader.AssetOutput
 import xyz.xenondevs.downloader.util.downloadBuffered
 import java.net.ConnectException
 import java.util.function.Predicate
+import kotlin.time.Duration.Companion.seconds
 
 private const val DOWNLOAD_URL = "https://resources.download.minecraft.net/"
 
@@ -40,7 +42,7 @@ internal class AssetIndexExtractor(
                 }
             } catch (ex: ConnectException) { // Likely rate-limited, wait a bit and try again
                 ++failCount
-                Thread.sleep(30000)
+                delay(30.seconds)
                 continue
             }
             toDownload.removeAt(0)
