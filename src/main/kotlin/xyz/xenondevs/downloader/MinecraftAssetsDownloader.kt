@@ -70,7 +70,7 @@ class MinecraftAssetsDownloader(
     suspend fun downloadAssets(): Unit = withContext(Dispatchers.IO) {
         val httpClient = HttpClient(CIO) {
             install(ContentNegotiation) { gson() }
-            expectSuccess = false
+            expectSuccess = true
             install(HttpTimeout) {
                 connectTimeoutMillis = 10 * 1000
                 requestTimeoutMillis = Long.MAX_VALUE
